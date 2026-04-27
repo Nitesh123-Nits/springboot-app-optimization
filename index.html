@@ -1,0 +1,2740 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spring Boot at Scale — Performance, Startup & Throughput</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500;700&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<style>
+  :root[data-theme="dark"] {
+    --bg: #0a0c0f;
+    --bg2: #0f1217;
+    --bg3: #161b24;
+    --bg4: #1d2433;
+    --border: #1e2a3a;
+    --border2: #2a3a50;
+    --text: #e2e8f0;
+    --text2: #94a3b8;
+    --text3: #64748b;
+    --accent: #38bdf8;
+    --accent2: #0ea5e9;
+    --accent3: #7dd3fc;
+    --green: #4ade80;
+    --green2: #22c55e;
+    --yellow: #fbbf24;
+    --red: #f87171;
+    --orange: #fb923c;
+    --purple: #a78bfa;
+    --pink: #f472b6;
+    --code-bg: #0d1117;
+    --callout-tip: rgba(56,189,248,0.08);
+    --callout-warn: rgba(251,191,36,0.08);
+    --callout-danger: rgba(248,113,113,0.08);
+    --callout-success: rgba(74,222,128,0.08);
+    --metric-bg: rgba(56,189,248,0.05);
+    --tag-bg: rgba(56,189,248,0.1);
+    --shadow: 0 4px 32px rgba(0,0,0,0.5);
+    --glow: 0 0 40px rgba(56,189,248,0.15);
+  }
+  :root[data-theme="light"] {
+    --bg: #f8fafc;
+    --bg2: #f1f5f9;
+    --bg3: #e9f0f8;
+    --bg4: #dde9f5;
+    --border: #cbd5e1;
+    --border2: #94a3b8;
+    --text: #0f172a;
+    --text2: #334155;
+    --text3: #64748b;
+    --accent: #0284c7;
+    --accent2: #0369a1;
+    --accent3: #0ea5e9;
+    --green: #16a34a;
+    --green2: #15803d;
+    --yellow: #d97706;
+    --red: #dc2626;
+    --orange: #ea580c;
+    --purple: #7c3aed;
+    --pink: #db2777;
+    --code-bg: #1e293b;
+    --callout-tip: rgba(2,132,199,0.07);
+    --callout-warn: rgba(217,119,6,0.07);
+    --callout-danger: rgba(220,38,38,0.07);
+    --callout-success: rgba(22,163,74,0.07);
+    --metric-bg: rgba(2,132,199,0.05);
+    --tag-bg: rgba(2,132,199,0.1);
+    --shadow: 0 4px 32px rgba(0,0,0,0.1);
+    --glow: 0 0 40px rgba(2,132,199,0.1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  html { scroll-behavior: smooth; }
+  
+  body {
+    font-family: 'Lora', Georgia, serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.8;
+    font-size: 17px;
+    transition: background 0.3s, color 0.3s;
+  }
+
+  /* NAV */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    background: rgba(10,12,15,0.85);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: background 0.3s;
+  }
+  [data-theme="light"] nav {
+    background: rgba(248,250,252,0.85);
+  }
+  .nav-brand {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 0.9rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .nav-right { display: flex; align-items: center; gap: 1.5rem; }
+  .nav-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    background: var(--tag-bg);
+    color: var(--accent);
+    padding: 3px 10px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+  }
+  .theme-toggle {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    padding: 6px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    transition: all 0.2s;
+  }
+  .theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* TOC SIDEBAR */
+  .toc-sidebar {
+    position: fixed;
+    top: 56px;
+    left: 0;
+    width: 240px;
+    height: calc(100vh - 56px);
+    overflow-y: auto;
+    border-right: 1px solid var(--border);
+    background: var(--bg2);
+    padding: 1.5rem 0;
+    z-index: 50;
+  }
+  .toc-sidebar::-webkit-scrollbar { width: 3px; }
+  .toc-sidebar::-webkit-scrollbar-track { background: transparent; }
+  .toc-sidebar::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+  .toc-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text3);
+    padding: 0 1.25rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 0.5rem;
+  }
+  .toc-link {
+    display: block;
+    padding: 0.3rem 1.25rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--text3);
+    text-decoration: none;
+    transition: color 0.2s, background 0.2s;
+    line-height: 1.4;
+  }
+  .toc-link:hover, .toc-link.active { color: var(--accent); background: var(--callout-tip); }
+  .toc-link.h2 { font-weight: 500; margin-top: 0.25rem; }
+  .toc-link.h3 { padding-left: 2rem; font-size: 0.65rem; opacity: 0.8; }
+  .toc-section-label {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.6rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text3);
+    padding: 0.75rem 1.25rem 0.2rem;
+    opacity: 0.5;
+  }
+
+  /* MAIN CONTENT */
+  .main-wrapper {
+    margin-left: 240px;
+    padding-top: 56px;
+  }
+
+  /* HERO */
+  .hero {
+    padding: 5rem 4rem 4rem;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(160deg, var(--bg2) 0%, var(--bg) 60%);
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -100px; right: -100px;
+    width: 500px; height: 500px;
+    background: radial-gradient(circle, rgba(56,189,248,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero-eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--accent);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .hero-eyebrow::before {
+    content: '';
+    display: inline-block;
+    width: 32px; height: 1px;
+    background: var(--accent);
+  }
+  h1.hero-title {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2.4rem, 5vw, 3.8rem);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    margin-bottom: 1.5rem;
+    color: var(--text);
+  }
+  h1.hero-title span { color: var(--accent); }
+  .hero-subtitle {
+    font-size: 1.15rem;
+    color: var(--text2);
+    max-width: 680px;
+    line-height: 1.7;
+    margin-bottom: 2.5rem;
+    font-family: 'Lora', serif;
+    font-style: italic;
+  }
+  .hero-meta {
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+    flex-wrap: wrap;
+  }
+  .hero-author {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .author-avatar {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--purple) 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 0.85rem;
+    color: white;
+    flex-shrink: 0;
+  }
+  .author-info .name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: var(--text);
+  }
+  .author-info .role {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--text3);
+  }
+  .hero-badges { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    padding: 4px 10px;
+    border-radius: 3px;
+    border: 1px solid;
+  }
+  .badge-blue { color: var(--accent); border-color: var(--accent); background: rgba(56,189,248,0.08); }
+  .badge-green { color: var(--green); border-color: var(--green); background: rgba(74,222,128,0.08); }
+  .badge-orange { color: var(--orange); border-color: var(--orange); background: rgba(251,146,60,0.08); }
+  .badge-purple { color: var(--purple); border-color: var(--purple); background: rgba(167,139,250,0.08); }
+
+  /* CONTENT AREA */
+  .content {
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 3.5rem 4rem 6rem;
+  }
+
+  /* SECTIONS */
+  .section {
+    margin-bottom: 5rem;
+    padding-top: 1rem;
+  }
+  .section-number {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--accent);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .section-number::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+    max-width: 200px;
+  }
+
+  h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--text);
+    margin-bottom: 1.5rem;
+    line-height: 1.2;
+  }
+  h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--text);
+    margin: 2.5rem 0 1rem;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  h3::before {
+    content: '';
+    display: inline-block;
+    width: 4px; height: 18px;
+    background: var(--accent);
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+  h4 {
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--accent3);
+    margin: 1.5rem 0 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-size: 0.85rem;
+  }
+  p { margin-bottom: 1.25rem; color: var(--text2); }
+  strong { color: var(--text); font-weight: 600; }
+  em { color: var(--text); font-style: italic; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  ul, ol {
+    padding-left: 1.5rem;
+    margin-bottom: 1.25rem;
+    color: var(--text2);
+  }
+  li { margin-bottom: 0.4rem; }
+  li strong { color: var(--text); }
+
+  /* CODE BLOCKS */
+  .code-wrapper {
+    margin: 1.5rem 0;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+  .code-header {
+    background: var(--bg3);
+    padding: 0.6rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+  .code-lang {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .code-filename {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--text3);
+  }
+  .code-wrapper pre {
+    margin: 0 !important;
+    border-radius: 0 !important;
+    background: var(--code-bg) !important;
+    padding: 1.25rem 1.5rem !important;
+    overflow-x: auto;
+    font-size: 0.82rem !important;
+    line-height: 1.65 !important;
+  }
+  .code-wrapper code {
+    font-family: 'JetBrains Mono', monospace !important;
+  }
+
+  /* INLINE CODE */
+  code:not(.hljs) {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82em;
+    background: var(--bg3);
+    color: var(--accent3);
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+  }
+
+  /* CALLOUTS */
+  .callout {
+    border-radius: 8px;
+    padding: 1.25rem 1.5rem;
+    margin: 1.5rem 0;
+    border-left: 3px solid;
+    font-size: 0.95rem;
+  }
+  .callout-header {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 0.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .callout.tip { background: var(--callout-tip); border-color: var(--accent); }
+  .callout.tip .callout-header { color: var(--accent); }
+  .callout.warn { background: var(--callout-warn); border-color: var(--yellow); }
+  .callout.warn .callout-header { color: var(--yellow); }
+  .callout.danger { background: var(--callout-danger); border-color: var(--red); }
+  .callout.danger .callout-header { color: var(--red); }
+  .callout.success { background: var(--callout-success); border-color: var(--green); }
+  .callout.success .callout-header { color: var(--green); }
+  .callout p { color: var(--text2); margin-bottom: 0; font-size: 0.93rem; }
+
+  /* METRICS GRID */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 1rem;
+    margin: 1.5rem 0;
+  }
+  .metric-card {
+    background: var(--metric-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.25rem;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .metric-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .metric-card.before::before { background: var(--red); }
+  .metric-card.after::before { background: var(--green); }
+  .metric-card.neutral::before { background: var(--accent); }
+  .metric-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text3);
+    margin-bottom: 0.5rem;
+  }
+  .metric-value {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.8rem;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 0.25rem;
+  }
+  .metric-card.before .metric-value { color: var(--red); }
+  .metric-card.after .metric-value { color: var(--green); }
+  .metric-card.neutral .metric-value { color: var(--accent); }
+  .metric-sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--text3);
+  }
+
+  /* COMPARISON TABLE */
+  .comparison-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.5rem 0;
+    font-size: 0.88rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .comparison-table th {
+    background: var(--bg3);
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 0.9rem 1.2rem;
+    text-align: left;
+    color: var(--text2);
+    border-bottom: 1px solid var(--border);
+  }
+  .comparison-table td {
+    padding: 0.8rem 1.2rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--text2);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    vertical-align: middle;
+  }
+  .comparison-table tr:last-child td { border-bottom: none; }
+  .comparison-table tr:hover td { background: var(--bg3); }
+  .tbl-good { color: var(--green) !important; }
+  .tbl-bad { color: var(--red) !important; }
+  .tbl-ok { color: var(--yellow) !important; }
+  .tbl-bold { font-weight: 700; color: var(--text) !important; font-family: 'Lora', serif !important; font-size: 0.88rem !important; }
+
+  /* MERMAID */
+  .diagram-wrapper {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 2rem;
+    margin: 1.5rem 0;
+    overflow-x: auto;
+  }
+  .diagram-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text3);
+    margin-bottom: 1rem;
+  }
+  .mermaid { display: flex; justify-content: center; }
+
+  /* CHECKLIST */
+  .checklist {
+    list-style: none !important;
+    padding-left: 0 !important;
+  }
+  .checklist li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.92rem;
+  }
+  .checklist li:last-child { border-bottom: none; }
+  .check-icon {
+    width: 20px; height: 20px;
+    border-radius: 4px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+    font-size: 0.7rem;
+  }
+  .check-icon.done { background: var(--callout-success); border-color: var(--green); color: var(--green); }
+  .check-icon.warn-icon { background: var(--callout-warn); border-color: var(--yellow); color: var(--yellow); }
+  .check-icon.danger-icon { background: var(--callout-danger); border-color: var(--red); color: var(--red); }
+
+  /* DIVIDER */
+  .divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 3rem 0;
+  }
+
+  /* BEFORE/AFTER BLOCK */
+  .before-after {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin: 1.5rem 0;
+  }
+  .ba-block {
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .ba-header {
+    padding: 0.6rem 1rem;
+    font-family: 'Syne', sans-serif;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .ba-block.before .ba-header { background: rgba(248,113,113,0.12); color: var(--red); }
+  .ba-block.after .ba-header { background: rgba(74,222,128,0.1); color: var(--green); }
+  .ba-block pre {
+    margin: 0 !important;
+    border-radius: 0 !important;
+    background: var(--code-bg) !important;
+    font-size: 0.75rem !important;
+  }
+
+  /* SECTION DIVIDER */
+  .section-divider {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin: 4rem 0;
+  }
+  .section-divider-line { flex: 1; height: 1px; background: var(--border); }
+  .section-divider-icon {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--text3);
+    padding: 4px 12px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+  }
+
+  /* ANTI-PATTERN */
+  .antipattern-card {
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--red);
+    border-radius: 8px;
+    padding: 1.25rem 1.5rem;
+    margin: 1rem 0;
+    background: var(--callout-danger);
+  }
+  .antipattern-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.85rem;
+    color: var(--red);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 0.5rem;
+  }
+
+  /* GC COMPARISON CARD */
+  .gc-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.25rem 1.5rem;
+    margin: 0.75rem 0;
+    transition: border-color 0.2s;
+  }
+  .gc-card:hover { border-color: var(--accent); }
+  .gc-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
+  }
+  .gc-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--text);
+  }
+  .gc-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    padding: 3px 8px;
+    border-radius: 3px;
+  }
+  .gc-tag.recommended { background: rgba(74,222,128,0.1); color: var(--green); border: 1px solid var(--green); }
+  .gc-tag.concurrent { background: rgba(56,189,248,0.1); color: var(--accent); border: 1px solid var(--accent); }
+  .gc-tag.balanced { background: rgba(251,191,36,0.1); color: var(--yellow); border: 1px solid var(--yellow); }
+  .gc-desc { font-size: 0.88rem; color: var(--text2); margin-bottom: 0.5rem; }
+  .gc-stats { display: flex; gap: 1.5rem; flex-wrap: wrap; }
+  .gc-stat { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--text3); }
+  .gc-stat span { color: var(--accent3); }
+
+  /* PROGRESS BAR */
+  .perf-bar {
+    margin: 0.5rem 0;
+  }
+  .perf-bar-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--text2);
+    margin-bottom: 4px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .perf-bar-track {
+    height: 8px;
+    background: var(--bg3);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .perf-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 1s ease;
+  }
+
+  /* FOOTER */
+  footer {
+    background: var(--bg2);
+    border-top: 1px solid var(--border);
+    padding: 2.5rem 4rem;
+    margin-left: 240px;
+    text-align: center;
+  }
+  .footer-content {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--text3);
+  }
+  .footer-content strong { color: var(--accent); font-weight: 500; }
+
+  /* SCROLL PROGRESS */
+  .scroll-progress {
+    position: fixed;
+    top: 56px;
+    left: 240px;
+    right: 0;
+    height: 2px;
+    background: var(--border);
+    z-index: 99;
+  }
+  .scroll-progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--purple));
+    width: 0%;
+    transition: width 0.1s;
+  }
+
+  @media (max-width: 1024px) {
+    .toc-sidebar { display: none; }
+    .main-wrapper { margin-left: 0; }
+    .content { padding: 2.5rem 2rem 5rem; }
+    .hero { padding: 3rem 2rem; }
+    footer { margin-left: 0; }
+    .scroll-progress { left: 0; }
+    .before-after { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <span class="nav-brand">⚡ Spring Boot at Scale</span>
+  <div class="nav-right">
+    <span class="nav-tag">v3.x · Java 21</span>
+    <button class="theme-toggle" onclick="toggleTheme()">◐ Toggle Theme</button>
+  </div>
+</nav>
+
+<div class="scroll-progress"><div class="scroll-progress-bar" id="scrollBar"></div></div>
+
+<!-- TOC SIDEBAR -->
+<aside class="toc-sidebar">
+  <div class="toc-title">Contents</div>
+  <a href="#intro" class="toc-link h2">1. Introduction</a>
+  <a href="#lifecycle" class="toc-link h2">2. Spring Boot Lifecycle</a>
+  <a href="#startup" class="toc-link h2">3. Startup Optimization</a>
+  <a href="#startup-lazy" class="toc-link h3">Lazy Initialization</a>
+  <a href="#startup-scan" class="toc-link h3">Component Scanning</a>
+  <a href="#startup-aot" class="toc-link h3">AOT & GraalVM</a>
+  <a href="#startup-cds" class="toc-link h3">Class Data Sharing</a>
+  <a href="#memory" class="toc-link h2">4. Memory Optimization</a>
+  <a href="#memory-heap" class="toc-link h3">Heap Strategies</a>
+  <a href="#memory-leaks" class="toc-link h3">Memory Leaks</a>
+  <a href="#memory-cache" class="toc-link h3">Caching</a>
+  <a href="#throughput" class="toc-link h2">5. Throughput & Latency</a>
+  <a href="#throughput-threads" class="toc-link h3">Thread Pool Tuning</a>
+  <a href="#throughput-db" class="toc-link h3">DB Optimization</a>
+  <a href="#throughput-http" class="toc-link h3">HTTP Tuning</a>
+  <a href="#caching" class="toc-link h2">6. Caching Strategies</a>
+  <a href="#jvm-gc" class="toc-link h2">7. JVM & GC Tuning</a>
+  <a href="#observability" class="toc-link h2">8. Observability</a>
+  <a href="#advanced" class="toc-link h2">9. Advanced Techniques</a>
+  <a href="#checklist" class="toc-link h2">10. Checklist</a>
+</aside>
+
+<div class="main-wrapper">
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-eyebrow">Principal Engineer Series</div>
+  <h1 class="hero-title">Spring Boot at <span>Scale</span><br>Performance, Startup &<br>Throughput</h1>
+  <p class="hero-subtitle">
+    A battle-tested guide to diagnosing and eliminating performance bottlenecks in production Spring Boot applications — from cold-start latency to GC pauses at 100K RPS.
+  </p>
+  <div class="hero-meta">
+    <div class="hero-author">
+      <div class="author-avatar">SE</div>
+      <div class="author-info">
+        <div class="name">Staff Engineer Perspective</div>
+        <div class="role">Spring Boot · JVM Internals · High-Scale Systems</div>
+      </div>
+    </div>
+    <div class="hero-badges">
+      <span class="badge badge-blue">Spring Boot 3.x</span>
+      <span class="badge badge-green">Java 21</span>
+      <span class="badge badge-orange">GraalVM</span>
+      <span class="badge badge-purple">Production</span>
+    </div>
+  </div>
+</div>
+
+<!-- CONTENT -->
+<div class="content">
+
+<!-- ============================================================ -->
+<!-- SECTION 1: INTRODUCTION -->
+<!-- ============================================================ -->
+<section class="section" id="intro">
+  <div class="section-number">§ 01 — Introduction</div>
+  <h2>Why Spring Boot Apps Become Slow</h2>
+
+  <p>Spring Boot's convenience comes with a price. The same auto-configuration magic that lets you spin up a production-ready service in minutes also introduces <strong>hundreds of beans, classpath scans, proxy generation, and reflection-heavy initialization</strong> at startup. At runtime, those same abstractions add layers of indirection that accumulate into latency.</p>
+
+  <p>I've profiled Spring Boot services across fintech, e-commerce, and SaaS at scale. The root causes of degraded performance fall into three predictable buckets:</p>
+
+  <h3>The Three Performance Failure Modes</h3>
+
+  <table class="comparison-table">
+    <thead>
+      <tr>
+        <th>Failure Mode</th>
+        <th>Symptom</th>
+        <th>Root Cause</th>
+        <th>Impact</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="tbl-bold">Slow Cold Start</td>
+        <td>30s+ startup in K8s pods</td>
+        <td>Classpath scan, eager bean init</td>
+        <td class="tbl-bad">Scaling lag, liveness failures</td>
+      </tr>
+      <tr>
+        <td class="tbl-bold">Memory Bloat</td>
+        <td>OOMKilled, 1GB+ heap</td>
+        <td>Reflection, class loading, leaks</td>
+        <td class="tbl-bad">Pod eviction, high cost</td>
+      </tr>
+      <tr>
+        <td class="tbl-bold">Latency Spikes</td>
+        <td>p99 > 2s, GC pauses</td>
+        <td>N+1 queries, thread starvation</td>
+        <td class="tbl-bad">SLA violations, cascading</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Common Production Symptoms Decoded</h3>
+  <ul>
+    <li><strong>High CPU on startup:</strong> Bytecode generation, CGLIB proxying of @Transactional beans, and Hibernate schema validation running in parallel.</li>
+    <li><strong>Slow first requests:</strong> JIT hasn't warmed up. Interpreted bytecode + cold caches = 10x slower than steady state.</li>
+    <li><strong>Memory bloat over time:</strong> Spring's ApplicationContext holding references, ThreadLocal leaks in Tomcat threads, and Hibernate's query plan cache growing unbounded.</li>
+    <li><strong>High p99 latency:</strong> G1GC stop-the-world pauses, connection pool exhaustion under burst traffic, or N+1 queries on relationship-heavy entity graphs.</li>
+  </ul>
+
+  <div class="callout tip">
+    <div class="callout-header">📏 Measure First, Optimize Second</div>
+    <p>Every optimization in this guide has a trade-off. Never apply them blindly. Profile your app with JFR or VisualVM, establish baselines, then measure the delta. Premature optimization in distributed systems is the root of most production incidents.</p>
+  </div>
+</section>
+
+<div class="section-divider"><div class="section-divider-line"></div><span class="section-divider-icon">lifecycle</span><div class="section-divider-line"></div></div>
+
+<!-- ============================================================ -->
+<!-- SECTION 2: SPRING BOOT LIFECYCLE -->
+<!-- ============================================================ -->
+<section class="section" id="lifecycle">
+  <div class="section-number">§ 02 — Internals</div>
+  <h2>Understanding the Spring Boot Lifecycle</h2>
+
+  <p>To optimize something, you must understand it deeply. Spring Boot's startup isn't a monolith — it's a carefully orchestrated sequence of phases, each with measurable cost and optimization potential.</p>
+
+  <h3>Startup Flow — High Level</h3>
+  <div class="diagram-wrapper">
+    <div class="diagram-title">Figure 1 — Spring Boot Application Startup Sequence</div>
+    <div class="mermaid">
+sequenceDiagram
+    participant JVM
+    participant SpringApp as SpringApplication.run()
+    participant EnvPost as Environment Preparation
+    participant Context as ApplicationContext
+    participant AutoConf as AutoConfiguration
+    participant Beans as Bean Factory
+    participant Server as Embedded Server
+
+    JVM->>SpringApp: main() invoked
+    SpringApp->>EnvPost: Load properties, profiles
+    EnvPost->>Context: Create AnnotationConfigServletWebServerAppContext
+    Context->>AutoConf: @EnableAutoConfiguration triggers
+    AutoConf->>AutoConf: Load spring.factories / AutoConfiguration.imports
+    AutoConf->>Beans: Evaluate @Conditional annotations
+    Beans->>Beans: Instantiate + wire beans (DI)
+    Beans->>Beans: BeanPostProcessor callbacks
+    Beans->>Beans: @PostConstruct methods
+    Beans->>Server: Start Tomcat / Undertow / Netty
+    Server->>SpringApp: ApplicationReadyEvent fired
+    </div>
+  </div>
+
+  <h3>Auto-Configuration Internals</h3>
+  <p>Spring Boot 3.x uses <code>META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports</code> to discover auto-configuration classes. Each class is evaluated against <code>@Conditional</code> annotations — but <strong>the cost isn't just the beans that get created</strong>. It's also the evaluation of the ones that don't.</p>
+
+  <div class="diagram-wrapper">
+    <div class="diagram-title">Figure 2 — Auto-Configuration Bean Decision Tree</div>
+    <div class="mermaid">
+flowchart TD
+    A[SpringApplication starts] --> B[Load all AutoConfiguration classes\n~300+ in spring-boot-autoconfigure]
+    B --> C{@ConditionalOnClass\npresent?}
+    C -- No --> D[Skip — no cost]
+    C -- Yes --> E{@ConditionalOnMissingBean?}
+    E -- Bean exists --> F[Skip — user-defined takes precedence]
+    E -- Missing --> G{@ConditionalOnProperty\nenabled?}
+    G -- No --> H[Skip]
+    G -- Yes --> I[Instantiate AutoConfiguration\nRegister beans]
+    I --> J[BeanPostProcessor\nenhancement - CGLIB proxy?]
+    J --> K[Bean ready for injection]
+    </div>
+  </div>
+
+  <h3>Bean Creation & Lifecycle Hooks</h3>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">Java</span>
+      <span class="code-filename">BeanLifecycleExample.java</span>
+    </div>
+    <pre><code class="language-java">@Component
+public class ExpensiveService implements InitializingBean, DisposableBean {
+
+    // Phase 1: Constructor injection (preferred — immutable, testable)
+    private final DataSource dataSource;
+    
+    public ExpensiveService(DataSource dataSource) {
+        this.dataSource = dataSource; // Constructor called during BeanDefinition registration
+    }
+
+    // Phase 2: @PostConstruct — runs AFTER all dependencies injected
+    // ⚠️ Do NOT do expensive I/O here — it blocks ApplicationContext startup
+    @PostConstruct
+    public void init() {
+        // ✅ Validate config, check connectivity
+        // ❌ Don't: load 50MB of reference data synchronously
+    }
+
+    // Phase 3: InitializingBean.afterPropertiesSet() — alternative to @PostConstruct
+    @Override
+    public void afterPropertiesSet() throws Exception {
+        // Same lifecycle phase as @PostConstruct, @PostConstruct is preferred
+    }
+
+    // Phase 4: ApplicationReadyEvent — AFTER server is accepting traffic
+    // ✅ Best place for cache warming, async data loading
+    @EventListener(ApplicationReadyEvent.class)
+    public void onReady() {
+        CompletableFuture.runAsync(this::warmUpCaches);
+    }
+
+    // Phase 5: @PreDestroy — graceful shutdown
+    @PreDestroy
+    public void cleanup() {
+        // Release connections, flush buffers
+    }
+    
+    @Override
+    public void destroy() throws Exception { }
+}</code></pre>
+  </div>
+
+  <h3>Classpath Scanning Overhead</h3>
+  <p>The single most underappreciated startup cost. Spring scans every class in every jar on the classpath that matches your base packages. A typical microservice with 50 dependencies can have <strong>5,000+ classes scanned</strong>, with each class requiring reflection-based metadata extraction.</p>
+
+  <div class="callout warn">
+    <div class="callout-header">⚠️ The Transitive Dependency Trap</div>
+    <p>Adding a single test dependency that leaks into your runtime classpath can add 200ms+ to startup. Always run <code>./mvnw dependency:analyze</code> or <code>./gradlew dependencies</code> and audit unused/misscoped dependencies quarterly.</p>
+  </div>
+</section>
+
+<div class="section-divider"><div class="section-divider-line"></div><span class="section-divider-icon">startup</span><div class="section-divider-line"></div></div>
+
+<!-- ============================================================ -->
+<!-- SECTION 3: STARTUP OPTIMIZATION -->
+<!-- ============================================================ -->
+<section class="section" id="startup">
+  <div class="section-number">§ 03 — Cold Start</div>
+  <h2>Startup Time Optimization</h2>
+
+  <p>In Kubernetes-native deployments, startup time directly affects <strong>autoscaling responsiveness</strong>, rolling deployment speed, and pod readiness SLAs. A service taking 25s to start under a 10s liveness probe deadline will cause cascading restarts.</p>
+
+  <div class="metrics-grid">
+    <div class="metric-card before">
+      <div class="metric-label">Vanilla Spring Boot</div>
+      <div class="metric-value">18.4s</div>
+      <div class="metric-sub">Cold start, no tuning</div>
+    </div>
+    <div class="metric-card after">
+      <div class="metric-label">With AOT Processing</div>
+      <div class="metric-value">3.2s</div>
+      <div class="metric-sub">-83% improvement</div>
+    </div>
+    <div class="metric-card after">
+      <div class="metric-label">GraalVM Native</div>
+      <div class="metric-value">0.08s</div>
+      <div class="metric-sub">Near-instant cold start</div>
+    </div>
+    <div class="metric-card neutral">
+      <div class="metric-label">CDS + JVM</div>
+      <div class="metric-value">5.1s</div>
+      <div class="metric-sub">Best JVM option</div>
+    </div>
+  </div>
+
+  <h3 id="startup-lazy">1. Lazy Initialization</h3>
+
+  <p>By default, Spring eagerly initializes all beans at startup. <strong>Lazy initialization</strong> defers bean creation until first use. This is the fastest win with the lowest risk, but comes with a critical trade-off: errors surface at request time, not startup.</p>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">YAML</span>
+      <span class="code-filename">application.yml</span>
+    </div>
+    <pre><code class="language-yaml">spring:
+  main:
+    lazy-initialization: true   # Global lazy init — applies to all beans
+    
+  # Selectively eager-initialize critical beans
+  # Use @Lazy(false) on individual beans that MUST be ready at startup
+  # Example: database connection pools, security configs, message listeners</code></pre>
+  </div>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">Java</span>
+      <span class="code-filename">LazyInitConfig.java</span>
+    </div>
+    <pre><code class="language-java">@Configuration
+public class LazyInitConfig {
+
+    // Force-eager bean despite global lazy init
+    // Use for: security filters, DB connection pools, kafka consumers
+    @Bean
+    @Lazy(false)  // Override global lazy — must be ready at startup
+    public DataSource dataSource() {
+        HikariDataSource ds = new HikariDataSource();
+        ds.setJdbcUrl("jdbc:postgresql://localhost:5432/mydb");
+        ds.setMaximumPoolSize(20);
+        return ds;
+    }
+
+    // This is fine lazy — only needed on first API call
+    @Bean
+    // @Lazy is default with global lazy-initialization=true
+    public ReportGenerator reportGenerator(DataSource ds) {
+        return new ReportGenerator(ds);
+    }
+}
+
+// Mark specific beans explicitly for safety/clarity
+@Service
+@Lazy  // Explicit — documents intent
+public class HeavyAnalyticsService {
+    // Loaded only when first @Autowired reference is accessed
+}</code></pre>
+  </div>
+
+  <div class="callout tip">
+    <div class="callout-header">📌 Trade-Off: Lazy Init</div>
+    <p><strong>Pro:</strong> 20–40% startup reduction typical. <strong>Con:</strong> First request for a lazy bean is slower. Config errors (missing beans, bad properties) surface at runtime, not startup. <strong>Verdict:</strong> Use in development and non-critical microservices. Evaluate carefully for services where startup correctness is critical.</p>
+  </div>
+
+  <h3 id="startup-scan">2. Reducing Component Scanning Scope</h3>
+
+  <p>Never leave your base package scan open-ended. Every unscoped component scan is a performance tax that grows with your codebase.</p>
+
+  <div class="before-after">
+    <div class="ba-block before">
+      <div class="ba-header">❌ Before — Broad Scan</div>
+      <pre><code class="language-java">@SpringBootApplication
+// Scans: com.company.*
+// Touches: ALL classes in com.company
+// Includes: test utils, legacy code, shared libs
+public class Application {
+    public static void main(String[] args) {
+        SpringApplication.run(Application.class, args);
+    }
+}</code></pre>
+    </div>
+    <div class="ba-block after">
+      <div class="ba-header">✅ After — Targeted Scan</div>
+      <pre><code class="language-java">@SpringBootApplication(
+    scanBasePackages = {
+        "com.company.orders.api",
+        "com.company.orders.service",
+        "com.company.orders.infra"
+    },
+    // Exclude unused auto-configs explicitly
+    exclude = {
+        DataSourceAutoConfiguration.class,
+        SecurityAutoConfiguration.class
+    }
+)
+public class OrdersApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(OrdersApplication.class, args);
+    }
+}</code></pre>
+    </div>
+  </div>
+
+  <h3>Excluding Unnecessary Auto-Configurations</h3>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">YAML</span>
+      <span class="code-filename">application.yml</span>
+    </div>
+    <pre><code class="language-yaml">spring:
+  autoconfigure:
+    exclude:
+      # Exclude if you're not using JMX
+      - org.springframework.boot.autoconfigure.jmx.JmxAutoConfiguration
+      # Exclude if no embedded DB in production
+      - org.springframework.boot.autoconfigure.h2.H2ConsoleAutoConfiguration
+      # Exclude if using external session management
+      - org.springframework.boot.autoconfigure.session.SessionAutoConfiguration
+      # Exclude if no Flyway/Liquibase
+      - org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration</code></pre>
+  </div>
+
+  <div class="callout tip">
+    <div class="callout-header">🔍 How to Find What to Exclude</div>
+    <p>Run with <code>--debug</code> flag or set <code>logging.level.org.springframework.boot.autoconfigure=DEBUG</code>. Look for "Positive matches" in the output — each positive match is a loaded auto-configuration. Then ask: do I actually use this?</p>
+  </div>
+
+  <h3 id="startup-aot">3. Spring AOT & GraalVM Native Image</h3>
+
+  <p>Spring Boot 3.x's biggest architectural shift: <strong>Ahead-of-Time (AOT) processing</strong> moves reflection analysis, proxy generation, and conditional evaluation from runtime to build time. GraalVM Native Image takes this further — compiling your entire JVM application to a platform-native executable.</p>
+
+  <div class="diagram-wrapper">
+    <div class="diagram-title">Figure 3 — JVM vs AOT vs Native Compilation Pipeline</div>
+    <div class="mermaid">
+flowchart LR
+    subgraph JVM["JVM Path (Traditional)"]
+        direction TB
+        J1[Source Code] --> J2[javac → .class files]
+        J2 --> J3[JVM loads at runtime]
+        J3 --> J4[Reflection + Proxies at runtime]
+        J4 --> J5[JIT compilation over time]
+    end
+
+    subgraph AOT["AOT Path (Spring Boot 3)"]
+        direction TB
+        A1[Source Code] --> A2[Spring AOT Plugin\nbuild-time analysis]
+        A2 --> A3[Generated source: BeanDefinitions\nProxy classes, Reflection hints]
+        A3 --> A4[javac → .class files\nWith generated sources]
+        A4 --> A5[JVM loads — no runtime reflection\nfor Spring infrastructure]
+    end
+
+    subgraph Native["Native Image (GraalVM)"]
+        direction TB
+        N1[AOT output] --> N2[GraalVM native-image\nclosed-world analysis]
+        N2 --> N3[Native binary: OS + arch specific]
+        N3 --> N4[No JVM runtime needed\nInstant startup, low RSS]
+    end
+    </div>
+  </div>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">XML</span>
+      <span class="code-filename">pom.xml — GraalVM Native support</span>
+    </div>
+    <pre><code class="language-xml">&lt;build&gt;
+  &lt;plugins&gt;
+    &lt;plugin&gt;
+      &lt;groupId&gt;org.graalvm.buildtools&lt;/groupId&gt;
+      &lt;artifactId&gt;native-maven-plugin&lt;/artifactId&gt;
+      &lt;configuration&gt;
+        &lt;imageName&gt;orders-service&lt;/imageName&gt;
+        &lt;buildArgs&gt;
+          &lt;buildArg&gt;--no-fallback&lt;/buildArg&gt;
+          &lt;buildArg&gt;-O2&lt;/buildArg&gt;
+          &lt;buildArg&gt;--initialize-at-build-time=org.slf4j&lt;/buildArg&gt;
+          &lt;!-- Reduce image size: remove unused features --&gt;
+          &lt;buildArg&gt;--enable-url-protocols=http,https&lt;/buildArg&gt;
+        &lt;/buildArgs&gt;
+      &lt;/configuration&gt;
+    &lt;/plugin&gt;
+    
+    &lt;!-- Spring Boot 3 AOT plugin --&gt;
+    &lt;plugin&gt;
+      &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+      &lt;artifactId&gt;spring-boot-maven-plugin&lt;/artifactId&gt;
+      &lt;executions&gt;
+        &lt;execution&gt;
+          &lt;id&gt;process-aot&lt;/id&gt;
+          &lt;goals&gt;&lt;goal&gt;process-aot&lt;/goal&gt;&lt;/goals&gt;
+        &lt;/execution&gt;
+      &lt;/executions&gt;
+    &lt;/plugin&gt;
+  &lt;/plugins&gt;
+&lt;/build&gt;
+
+&lt;!-- Build native: ./mvnw -Pnative native:compile --&gt;</code></pre>
+  </div>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">Java</span>
+      <span class="code-filename">NativeHints.java — Reflection hints for dynamic code</span>
+    </div>
+    <pre><code class="language-java">// Needed when you use reflection at runtime that GraalVM can't detect statically
+@Configuration
+@ImportRuntimeHints(MyRuntimeHints.class)
+public class NativeConfig {
+}
+
+class MyRuntimeHints implements RuntimeHintsRegistrar {
+
+    @Override
+    public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
+        // Register classes that use reflection at runtime
+        hints.reflection()
+            .registerType(OrderEvent.class,
+                MemberCategory.INVOKE_DECLARED_CONSTRUCTORS,
+                MemberCategory.DECLARED_FIELDS)
+            .registerType(CustomerDTO.class,
+                MemberCategory.INVOKE_DECLARED_CONSTRUCTORS,
+                MemberCategory.DECLARED_FIELDS);
+
+        // Register resources (e.g., custom config files read at runtime)
+        hints.resources()
+            .registerPattern("db/migration/*.sql")
+            .registerPattern("templates/*.html");
+
+        // Register serialization for Jackson
+        hints.serialization()
+            .registerType(OrderEvent.class);
+    }
+}</code></pre>
+  </div>
+
+  <table class="comparison-table">
+    <thead>
+      <tr><th>Dimension</th><th>JVM (Standard)</th><th>JVM + AOT</th><th>GraalVM Native</th></tr>
+    </thead>
+    <tbody>
+      <tr><td class="tbl-bold">Startup Time</td><td class="tbl-bad">10–30s</td><td class="tbl-ok">3–6s</td><td class="tbl-good">50–200ms</td></tr>
+      <tr><td class="tbl-bold">Memory (RSS)</td><td class="tbl-bad">250–500MB</td><td class="tbl-ok">200–350MB</td><td class="tbl-good">50–150MB</td></tr>
+      <tr><td class="tbl-bold">Peak Throughput</td><td class="tbl-good">Excellent (JIT)</td><td class="tbl-good">Excellent</td><td class="tbl-ok">Good (no JIT)</td></tr>
+      <tr><td class="tbl-bold">Build Time</td><td class="tbl-good">Fast</td><td class="tbl-ok">Moderate (+30s)</td><td class="tbl-bad">Slow (5–15min)</td></tr>
+      <tr><td class="tbl-bold">Debugging</td><td class="tbl-good">Full tooling</td><td class="tbl-good">Full tooling</td><td class="tbl-bad">Limited</td></tr>
+      <tr><td class="tbl-bold">Best For</td><td class="tbl-bold">Long-lived services</td><td class="tbl-bold">Microservices</td><td class="tbl-bold">Serverless / Lambda</td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="startup-cds">4. Class Data Sharing (CDS)</h3>
+
+  <p>CDS is the pragmatic JVM-only alternative to GraalVM when you need faster startup without native compilation's trade-offs. Spring Boot 3.3+ adds <strong>Application Class Data Sharing</strong> support out of the box.</p>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">Bash</span>
+      <span class="code-filename">Dockerfile — CDS setup</span>
+    </div>
+    <pre><code class="language-bash"># Stage 1: Generate CDS archive
+FROM eclipse-temurin:21-jre AS cds-builder
+WORKDIR /app
+COPY target/orders-service.jar .
+
+# Run with -Xshare:dump to create class archive
+RUN java -Dspring.context.exit=onRefresh \
+         -XX:ArchiveClassesAtExit=app-cds.jsa \
+         -jar orders-service.jar || true
+
+# Stage 2: Production image with CDS
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+COPY --from=cds-builder /app/orders-service.jar .
+COPY --from=cds-builder /app/app-cds.jsa .
+
+ENTRYPOINT ["java", \
+    "-XX:SharedArchiveFile=app-cds.jsa", \  
+    "-XX:+UseSharedSpaces", \
+    "-jar", "orders-service.jar"]
+
+# Result: ~30-40% faster startup, no native compilation needed</code></pre>
+  </div>
+
+  <h3>JVM Flags for Faster Startup</h3>
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">Bash</span>
+      <span class="code-filename">JVM startup flags</span>
+    </div>
+    <pre><code class="language-bash">java \
+  # Faster startup — don't verify class bytecode (safe for known-good jars)
+  -Xverify:none \
+  
+  # Reduce JIT compilation at startup — profile-guided tiers
+  -XX:TieredStopAtLevel=1 \   # Fastest startup, lowest peak throughput
+  # -XX:TieredStopAtLevel=4 \ # Default: full C2 JIT (best throughput, slower start)
+  
+  # Reduce GC footprint at startup
+  -XX:InitialHeapSize=64m \
+  
+  # Reduce class metadata space
+  -XX:MetaspaceSize=96m \
+  -XX:MaxMetaspaceSize=256m \
+  
+  # Spring Boot specific: skip JVM info printing
+  -Dspring.jmx.enabled=false \
+  -Dspring.config.location=classpath:/application.yml \
+  
+  -jar app.jar</code></pre>
+  </div>
+</section>
+
+<div class="section-divider"><div class="section-divider-line"></div><span class="section-divider-icon">memory</span><div class="section-divider-line"></div></div>
+
+<!-- ============================================================ -->
+<!-- SECTION 4: MEMORY OPTIMIZATION -->
+<!-- ============================================================ -->
+<section class="section" id="memory">
+  <div class="section-number">§ 04 — Memory</div>
+  <h2>Memory Optimization</h2>
+
+  <p>Memory in a JVM process has multiple distinct regions, each with different characteristics and optimization strategies. The mistake most engineers make is tuning only the heap while ignoring Metaspace, native memory, and off-heap caches.</p>
+
+  <div class="diagram-wrapper">
+    <div class="diagram-title">Figure 4 — JVM Memory Regions (Where to Look When OOM Hits)</div>
+    <div class="mermaid">
+graph LR
+    subgraph JVM Process Memory
+        subgraph Heap
+            Eden["Eden Space\n(short-lived objects)"]
+            S0["Survivor S0"]
+            S1["Survivor S1"]
+            OldGen["Old Gen\n(tenured objects)"]
+        end
+        subgraph NonHeap["Non-Heap"]
+            Meta["Metaspace\n(class metadata)"]
+            CodeCache["Code Cache\n(JIT compiled code)"]
+        end
+        subgraph Native
+            Stack["Thread Stacks\n(one per thread)"]
+            Direct["Direct Buffers\n(off-heap, ByteBuffer)"]
+            NativeLibs["Native Libraries\n(Netty, JDBC drivers)"]
+        end
+    end
+    </div>
+  </div>
+
+  <h3 id="memory-heap">Heap Sizing Strategies</h3>
+
+  <p>The biggest mistake: setting <code>-Xms</code> too low or too high relative to <code>-Xmx</code>. When <code>Xms != Xmx</code>, the JVM constantly resizes the heap, causing allocation pauses. In containers: <strong>always set both equal</strong>.</p>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">Bash</span>
+      <span class="code-filename">Production JVM memory configuration</span>
+    </div>
+    <pre><code class="language-bash"># Container-aware heap sizing (Java 11+)
+# Let JVM calculate heap from container limits
+java \
+  -XX:+UseContainerSupport \          # Read cgroup memory limits
+  -XX:MaxRAMPercentage=75.0 \         # Use 75% of container RAM for heap
+  -XX:InitialRAMPercentage=75.0 \     # Start at full size — avoid resize pauses
+  -XX:MinRAMPercentage=75.0 \         # Never shrink below this
+  -jar app.jar
+
+# Manual sizing (when you need precise control)
+# For a 512Mi container:
+java \
+  -Xms256m \     # 50% of container — leaves room for Metaspace + native
+  -Xmx256m \     # EQUAL to Xms — no heap resize pauses
+  -XX:MetaspaceSize=96m \
+  -XX:MaxMetaspaceSize=128m \
+  -XX:ReservedCodeCacheSize=64m \
+  -jar app.jar
+
+# Calculate: Container RAM = Heap + Metaspace + CodeCache + Thread stacks + DirectBuffer
+# Typical: 512Mi container → 256Mi heap + 128Mi overhead = fits</code></pre>
+  </div>
+
+  <h3 id="memory-leaks">Avoiding Memory Leaks in Spring Beans</h3>
+
+  <p>Spring's singleton scope means beans live for the application lifetime. A reference held by a singleton is effectively a permanent reference. The patterns below are the most common sources of slow memory leaks in production.</p>
+
+  <div class="antipattern-card">
+    <div class="antipattern-title">❌ Anti-Pattern: Static Collection in Singleton Bean</div>
+    <p>Static fields in Spring beans are not managed by the container. They accumulate indefinitely.</p>
+  </div>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">Java</span>
+      <span class="code-filename">MemoryLeakPatterns.java</span>
+    </div>
+    <pre><code class="language-java">// ❌ LEAK: Static map in singleton — grows forever
+@Service
+public class BadCacheService {
+    private static final Map&lt;String, Order&gt; cache = new HashMap&lt;&gt;(); // Unbounded!
+    
+    public Order getOrder(String id) {
+        return cache.computeIfAbsent(id, this::loadFromDB); // Cache never evicts
+    }
+}
+
+// ✅ FIX: Use bounded Caffeine cache with eviction
+@Service
+public class GoodCacheService {
+    private final Cache&lt;String, Order&gt; cache = Caffeine.newBuilder()
+        .maximumSize(10_000)          // Hard bound on entries
+        .expireAfterWrite(10, MINUTES) // TTL-based eviction
+        .recordStats()                // Expose via Actuator
+        .build();
+    
+    public Order getOrder(String id) {
+        return cache.get(id, this::loadFromDB);
+    }
+}
+
+// ❌ LEAK: ThreadLocal not cleaned up — leaks in thread pools
+@Component
+public class RequestContextHolder {
+    private static final ThreadLocal&lt;RequestContext&gt; context = new ThreadLocal&lt;&gt;();
+    
+    public void set(RequestContext ctx) { context.set(ctx); }
+    public RequestContext get() { return context.get(); }
+    // No remove() = Tomcat thread pool threads leak context across requests!
+}
+
+// ✅ FIX: Always clean up ThreadLocal
+@Component
+public class SafeRequestContextHolder {
+    private static final ThreadLocal&lt;RequestContext&gt; context = new ThreadLocal&lt;&gt;();
+    
+    public void set(RequestContext ctx) { context.set(ctx); }
+    public RequestContext get() { return context.get(); }
+    
+    // Called in filter's finally block:
+    public void clear() { context.remove(); } // Critical!
+}
+
+// Use in a filter:
+public void doFilter(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
+        throws IOException, ServletException {
+    try {
+        safeContextHolder.set(buildContext(req));
+        chain.doFilter(req, res);
+    } finally {
+        safeContextHolder.clear(); // Always clean up
+    }
+}</code></pre>
+  </div>
+
+  <h3>Hibernate Query Plan Cache — The Silent Memory Hog</h3>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">YAML</span>
+      <span class="code-filename">application.yml — Hibernate memory tuning</span>
+    </div>
+    <pre><code class="language-yaml">spring:
+  jpa:
+    properties:
+      hibernate:
+        # Default query plan cache: 2048 entries — can consume 300MB+ with complex queries
+        query:
+          plan_cache_max_size: 512       # Reduce for microservices
+          plan_parameter_metadata_max_size: 128
+          
+        # Disable second-level cache if not using it (it's on by default with some providers)
+        cache:
+          use_second_level_cache: false
+          use_query_cache: false
+          
+        # Fetch size — reduce per-query memory allocation
+        jdbc:
+          fetch_size: 50               # Don't load 10K rows at once</code></pre>
+  </div>
+
+  <h3 id="memory-cache">Efficient Caching — Caffeine vs Redis</h3>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">Java</span>
+      <span class="code-filename">CacheConfiguration.java</span>
+    </div>
+    <pre><code class="language-java">@Configuration
+@EnableCaching
+public class CacheConfiguration {
+
+    // LOCAL (Caffeine) — for per-instance, non-shared data
+    // ✅ Zero network latency  ❌ Not shared across instances
+    @Bean
+    public CacheManager caffeineCacheManager() {
+        CaffeineCacheManager manager = new CaffeineCacheManager();
+        manager.setCaffeine(Caffeine.newBuilder()
+            .initialCapacity(200)
+            .maximumSize(5_000)
+            .expireAfterWrite(5, TimeUnit.MINUTES)
+            .expireAfterAccess(2, TimeUnit.MINUTES)
+            .weakValues()             // Allow GC to reclaim under memory pressure
+            .recordStats());
+        return manager;
+    }
+
+    // DISTRIBUTED (Redis) — for shared state across pods
+    // ✅ Consistent across instances  ❌ ~1-5ms network overhead
+    @Bean
+    public RedisCacheManager redisCacheManager(RedisConnectionFactory factory) {
+        RedisCacheConfiguration config = RedisCacheConfiguration.defaultCacheConfig()
+            .entryTtl(Duration.ofMinutes(10))
+            .serializeValuesWith(
+                RedisSerializationContext.SerializationPair
+                    .fromSerializer(new GenericJackson2JsonRedisSerializer())
+            )
+            .disableCachingNullValues()  // Don't cache nulls
+            .computePrefixWith(name -> "orders::" + name + "::");  // Namespace isolation
+        
+        return RedisCacheManager.builder(factory)
+            .cacheDefaults(config)
+            .withCacheConfiguration("products",
+                config.entryTtl(Duration.ofHours(1)))  // Products change less often
+            .build();
+    }
+}
+
+// Usage — @Cacheable transparently handles both
+@Service
+public class ProductService {
+
+    // Caffeine: fast, local — good for per-request deduplication
+    @Cacheable(cacheManager = "caffeineCacheManager", value = "productLocal")
+    public Product getProduct(String id) {
+        return productRepository.findById(id).orElseThrow();
+    }
+
+    // Redis: shared — good for expensive computations shared across pods
+    @Cacheable(cacheManager = "redisCacheManager", value = "products",
+               unless = "#result == null")
+    public List&lt;Product&gt; searchProducts(String query) {
+        return productRepository.search(query); // Expensive FTS query
+    }
+
+    @CacheEvict(cacheManager = "redisCacheManager", value = "products", allEntries = true)
+    public void invalidateProductCache() { }
+}</code></pre>
+  </div>
+</section>
+
+<div class="section-divider"><div class="section-divider-line"></div><span class="section-divider-icon">throughput</span><div class="section-divider-line"></div></div>
+
+<!-- ============================================================ -->
+<!-- SECTION 5: THROUGHPUT & LATENCY -->
+<!-- ============================================================ -->
+<section class="section" id="throughput">
+  <div class="section-number">§ 05 — Throughput & Latency</div>
+  <h2>Throughput & Latency Optimization</h2>
+
+  <h3 id="throughput-threads">Thread Pool Tuning</h3>
+
+  <p>The default Tomcat configuration is a good general-purpose starting point, but under production load it becomes your first bottleneck. Thread pool sizing is not a gut-feel exercise — it's a <strong>Little's Law calculation</strong>: <code>N = λ × W</code>, where N is threads needed, λ is requests/second, and W is average latency in seconds.</p>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">YAML</span>
+      <span class="code-filename">application.yml — Server thread pool tuning</span>
+    </div>
+    <pre><code class="language-yaml">server:
+  # Tomcat (Spring MVC — blocking I/O model)
+  tomcat:
+    threads:
+      min-spare: 10          # Always-alive threads — set to p50 concurrent load
+      max: 200               # Max threads — CALCULATE: max_rps * avg_latency_sec
+    connection-timeout: 20000  # 20s — prevent slow-client DoS
+    accept-count: 100        # Queue depth when all threads busy — then reject
+    max-connections: 8192    # Max concurrent connections (keep-alive counted)
+    
+  # Undertow (alternative — lower overhead than Tomcat)
+  undertow:
+    threads:
+      io: 4                  # = CPU cores (non-blocking I/O threads)
+      worker: 80             # Blocking thread pool
+
+  # Common server settings
+  compression:
+    enabled: true
+    mime-types: application/json,application/xml,text/html,text/plain
+    min-response-size: 1KB</code></pre>
+  </div>
+
+  <h3>Spring MVC vs WebFlux — Choosing the Right Model</h3>
+
+  <div class="diagram-wrapper">
+    <div class="diagram-title">Figure 5 — Threading Model: Blocking MVC vs Reactive WebFlux</div>
+    <div class="mermaid">
+flowchart LR
+    subgraph mvc["Spring MVC — Thread-per-Request"]
+        direction TB
+        MR1["Request 1"] --> MT1["Thread 1\n(blocked on DB)"]
+        MR2["Request 2"] --> MT2["Thread 2\n(blocked on HTTP)"]
+        MR3["Request 3"] --> MT3["Thread 3\n(blocked on queue)"]
+        MRn["Request N"] --> MTn["Thread N — at limit!\n503 Service Unavailable"]
+    end
+
+    subgraph flux["Spring WebFlux — Event Loop"]
+        direction TB
+        FR1["Request 1"] --> EL["Event Loop Thread\n(4-8 threads)"]
+        FR2["Request 2"] --> EL
+        FR3["Request 3"] --> EL
+        FRn["Request N"] --> EL
+        EL --> NonBlock["Non-blocking I/O\nR2DBC / WebClient / Kafka Reactor"]
+        NonBlock --> Resp["Callback on completion\nNo thread blocked!"]
+    end
+    </div>
+  </div>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">Java</span>
+      <span class="code-filename">WebFluxController.java — Reactive endpoint example</span>
+    </div>
+    <pre><code class="language-java">// Spring WebFlux — handles high concurrency with minimal threads
+@RestController
+@RequestMapping("/api/orders")
+public class ReactiveOrderController {
+
+    private final ReactiveOrderRepository orderRepo;     // R2DBC — truly non-blocking
+    private final WebClient inventoryClient;             // Non-blocking HTTP client
+
+    @GetMapping("/{id}")
+    public Mono&lt;OrderResponse&gt; getOrder(@PathVariable String id) {
+        return orderRepo.findById(id)
+            .switchIfEmpty(Mono.error(new OrderNotFoundException(id)))
+            .flatMap(order ->
+                // Parallel async calls — no thread blocked during network I/O
+                Mono.zip(
+                    inventoryClient.get()
+                        .uri("/inventory/{sku}", order.getSku())
+                        .retrieve()
+                        .bodyToMono(InventoryStatus.class),
+                    Mono.just(order)
+                )
+            )
+            .map(tuple -> OrderResponse.of(tuple.getT2(), tuple.getT1()))
+            .timeout(Duration.ofMillis(500))           // Circuit breaker timeout
+            .onErrorReturn(TimeoutException.class, OrderResponse.degraded(id));
+    }
+
+    // Streaming response — backpressure-aware
+    @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public Flux&lt;OrderEvent&gt; streamOrders() {
+        return orderRepo.findAllByStatus("PENDING")
+            .delayElements(Duration.ofMillis(100))    // Backpressure: pace emission
+            .take(1000);                               // Hard limit
+    }
+}</code></pre>
+  </div>
+
+  <div class="callout warn">
+    <div class="callout-header">⚠️ Don't Block the Reactive Pipeline</div>
+    <p>A single <code>Thread.sleep()</code>, <code>JDBC</code> call, or <code>Future.get()</code> inside a WebFlux chain will <strong>block an event loop thread and stall all requests</strong>. Use <code>Schedulers.boundedElastic()</code> to offload blocking I/O: <code>.subscribeOn(Schedulers.boundedElastic())</code>.</p>
+  </div>
+
+  <h3 id="throughput-db">Database Optimization — HikariCP + Hibernate</h3>
+
+  <h4>HikariCP Connection Pool Tuning</h4>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">YAML</span>
+      <span class="code-filename">application.yml — HikariCP tuning</span>
+    </div>
+    <pre><code class="language-yaml">spring:
+  datasource:
+    hikari:
+      # Pool size — CRITICAL: match to DB server max connections
+      # Formula: ((cpu_cores * 2) + effective_spindle_count)
+      # For a 4-core DB server: (4*2) + 1 = 9 → start at 10, tune up
+      minimum-idle: 5
+      maximum-pool-size: 20          # Don't set to 200! Less is often more.
+      
+      # Connection lifecycle
+      idle-timeout: 600000           # 10min — evict idle connections
+      max-lifetime: 1800000          # 30min — recycle before DB server kills it
+      connection-timeout: 30000      # 30s — fail fast rather than queue forever
+      
+      # Validation
+      keepalive-time: 60000          # Send keepalive to prevent stale connections
+      connection-test-query: SELECT 1  # Validate on borrow (PostgreSQL handles via JDBC4)
+      
+      # Performance
+      auto-commit: false             # Let Spring @Transactional manage commits
+      
+      # Pool name for JMX/metrics identification
+      pool-name: OrdersHikariPool
+      
+      # Leak detection (turn on in staging, off in prod if noise is low)
+      leak-detection-threshold: 60000  # Warn if connection held > 60s</code></pre>
+  </div>
+
+  <h4>Solving N+1 Queries — The #1 Hibernate Performance Killer</h4>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">Java</span>
+      <span class="code-filename">N+1 Problem and Solutions</span>
+    </div>
+    <pre><code class="language-java">// ❌ N+1 PROBLEM — 1 query for orders + N queries for each order's items
+@Entity
+public class Order {
+    @OneToMany(fetch = FetchType.LAZY) // Default lazy — loads on access
+    private List&lt;OrderItem&gt; items;
+}
+
+// This looks innocent but fires N+1 queries:
+List&lt;Order&gt; orders = orderRepo.findAll(); // 1 query
+for (Order order : orders) {
+    System.out.println(order.getItems().size()); // N queries!
+}
+
+// ✅ FIX 1: JOIN FETCH in JPQL (for small collections)
+@Repository
+public interface OrderRepository extends JpaRepository&lt;Order, Long&gt; {
+    
+    @Query("SELECT DISTINCT o FROM Order o LEFT JOIN FETCH o.items WHERE o.status = :status")
+    List&lt;Order&gt; findByStatusWithItems(@Param("status") OrderStatus status);
+    
+    // ✅ FIX 2: Entity Graph (cleaner, reusable)
+    @EntityGraph(attributePaths = {"items", "items.product"})
+    List&lt;Order&gt; findByCustomerId(Long customerId);
+}
+
+// ✅ FIX 3: Batch fetching (for complex graphs — Hibernate-level optimization)
+@Entity
+@BatchSize(size = 50)  // Load 50 item collections per query instead of N
+public class Order {
+    @OneToMany(fetch = FetchType.LAZY)
+    @BatchSize(size = 50)
+    private List&lt;OrderItem&gt; items;
+}
+
+// ✅ FIX 4: DTO Projection — Don't load full entities when you need 3 fields
+@Query("""
+    SELECT new com.company.dto.OrderSummary(o.id, o.totalAmount, COUNT(i))
+    FROM Order o LEFT JOIN o.items i
+    WHERE o.customerId = :customerId
+    GROUP BY o.id, o.totalAmount
+    """)
+List&lt;OrderSummary&gt; findOrderSummaries(@Param("customerId") Long customerId);
+
+// Enable Hibernate statistics to catch N+1 in CI:
+// spring.jpa.properties.hibernate.generate_statistics=true
+// Log slow queries:
+// spring.jpa.properties.hibernate.session.events.log.LOG_QUERIES_SLOWER_THAN_MS=5</code></pre>
+  </div>
+
+  <h3 id="throughput-http">HTTP Optimizations</h3>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">YAML</span>
+      <span class="code-filename">application.yml — HTTP performance tuning</span>
+    </div>
+    <pre><code class="language-yaml">server:
+  # HTTP/2 — multiplexed requests, header compression, server push
+  http2:
+    enabled: true   # Requires HTTPS in most environments
+  
+  # Response compression
+  compression:
+    enabled: true
+    mime-types: 
+      - application/json
+      - application/xml
+      - text/html
+      - text/plain
+    min-response-size: 2048   # Only compress responses > 2KB
+  
+  # Connection keep-alive
+  tomcat:
+    keep-alive-timeout: 30000    # 30s keep-alive for persistent connections
+    max-keep-alive-requests: 100 # Max requests per connection before close
+
+# Jackson JSON optimization
+spring:
+  jackson:
+    serialization:
+      fail-on-empty-beans: false
+      write-dates-as-timestamps: false
+    deserialization:
+      fail-on-unknown-properties: false
+    # Disable features you don't use — reduces per-request overhead
+    mapper:
+      default-view-inclusion: false</code></pre>
+  </div>
+</section>
+
+<div class="section-divider"><div class="section-divider-line"></div><span class="section-divider-icon">caching</span><div class="section-divider-line"></div></div>
+
+<!-- ============================================================ -->
+<!-- SECTION 6: CACHING STRATEGIES -->
+<!-- ============================================================ -->
+<section class="section" id="caching">
+  <div class="section-number">§ 06 — Caching</div>
+  <h2>Caching Strategies</h2>
+
+  <div class="diagram-wrapper">
+    <div class="diagram-title">Figure 6 — Cache Decision Tree</div>
+    <div class="mermaid">
+flowchart TD
+    Q[Should I cache this?] --> Q1{Is data\nshared across pods?}
+    Q1 -- No --> Q2{Is latency\ncritical &lt; 1ms?}
+    Q2 -- Yes --> L1["✅ Caffeine\nIn-process L1 cache"]
+    Q2 -- No --> Q3{How often\ndoes it change?}
+    Q1 -- Yes --> Q4{Data size?}
+    Q4 -- Small/Medium --> R1["✅ Redis\nDistributed cache"]
+    Q4 -- Large --> R2["✅ Redis Cluster\nor CDN cache"]
+    Q3 -- Rarely --> L2["✅ Caffeine + Long TTL\nor static config"]
+    Q3 -- Often --> NR["❌ Don't cache\nor very short TTL"]
+    R1 --> Q5{Consistency\nrequirement?}
+    Q5 -- Strong --> WR["Write-Through\nor Read-Through\nwith DB sync"]
+    Q5 -- Eventual --> LA["Cache-Aside\n(most common)"]
+    </div>
+  </div>
+
+  <h3>Cache Stampede Protection</h3>
+
+  <p>Cache stampede (thundering herd) happens when a popular cache key expires and thousands of concurrent requests simultaneously miss the cache, all hitting the database. In high-traffic systems, this can <strong>bring down your database in seconds</strong>.</p>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">Java</span>
+      <span class="code-filename">StampedeProtection.java</span>
+    </div>
+    <pre><code class="language-java">@Service
+public class ProductCatalogService {
+
+    private final Cache&lt;String, Product&gt; localCache;
+    private final RedisTemplate&lt;String, Product&gt; redis;
+    private final ConcurrentHashMap&lt;String, CompletableFuture&lt;Product&gt;&gt; inflightRequests;
+
+    // ✅ Strategy 1: Probabilistic early expiration (prevents stampede proactively)
+    // From the "Fetch-Or-Recompute" pattern — refresh before expiry
+    public Product getProductWithEarlyExpiry(String id) {
+        String key = "product:" + id;
+        ValueOperations&lt;String, Product&gt; ops = redis.opsForValue();
+        
+        Product cached = ops.get(key);
+        if (cached != null) {
+            Long ttl = redis.getExpire(key, TimeUnit.SECONDS);
+            // Probabilistically refresh when TTL &lt; 30s (before everyone else does)
+            if (ttl != null && ttl &lt; 30 && Math.random() &lt; 0.1) {
+                // 10% chance of refreshing early — distributes the load
+                CompletableFuture.runAsync(() -> refresh(id, key, ops));
+            }
+            return cached;
+        }
+        return refresh(id, key, ops);
+    }
+
+    // ✅ Strategy 2: Request coalescing — only ONE DB call for concurrent misses
+    public Product getProductCoalesced(String id) {
+        return inflightRequests.computeIfAbsent(id, key -> {
+            // Only ONE future created per key, even with 1000 concurrent callers
+            CompletableFuture&lt;Product&gt; future = CompletableFuture.supplyAsync(() -> {
+                try {
+                    Product p = loadFromDB(key);
+                    cacheResult(key, p);
+                    return p;
+                } finally {
+                    inflightRequests.remove(key); // Clean up when done
+                }
+            });
+            return future;
+        }).join(); // All 1000 callers wait on the SAME future
+    }
+
+    // ✅ Strategy 3: Stale-while-revalidate
+    @Cacheable(value = "products", unless = "#result == null")
+    public Product getProduct(String id) { return loadFromDB(id); }
+
+    // Background refresh — serve stale data while refreshing asynchronously
+    @Scheduled(fixedDelay = 30_000)
+    @CachePut(value = "products", key = "#result.id")
+    public List&lt;Product&gt; refreshHotProducts() {
+        return productRepository.findTop100ByOrderByViewCountDesc();
+    }
+    
+    private Product refresh(String id, String key, ValueOperations&lt;String, Product&gt; ops) {
+        Product p = loadFromDB(id);
+        // Random TTL jitter prevents synchronized expiration across keys
+        int jitter = ThreadLocalRandom.current().nextInt(60);
+        ops.set(key, p, Duration.ofMinutes(10).plusSeconds(jitter));
+        return p;
+    }
+}</code></pre>
+  </div>
+
+  <h3>Cache Eviction Strategies Compared</h3>
+  <table class="comparison-table">
+    <thead>
+      <tr><th>Strategy</th><th>Evicts When</th><th>Best For</th><th>Caffeine</th><th>Redis</th></tr>
+    </thead>
+    <tbody>
+      <tr><td class="tbl-bold">LRU</td><td>Least recently used</td><td>General purpose, temporal locality</td><td class="tbl-good">✓</td><td class="tbl-good">✓ allkeys-lru</td></tr>
+      <tr><td class="tbl-bold">LFU</td><td>Least frequently used</td><td>Skewed access patterns (80/20)</td><td class="tbl-good">✓ (W-TinyLFU)</td><td class="tbl-good">✓ allkeys-lfu</td></tr>
+      <tr><td class="tbl-bold">TTL</td><td>Time elapsed</td><td>Data with known staleness window</td><td class="tbl-good">✓</td><td class="tbl-good">✓ volatile-ttl</td></tr>
+      <tr><td class="tbl-bold">Size-based</td><td>Max size exceeded</td><td>Memory-bounded caches</td><td class="tbl-good">✓ maximumSize</td><td class="tbl-ok">via maxmemory</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<div class="section-divider"><div class="section-divider-line"></div><span class="section-divider-icon">jvm-gc</span><div class="section-divider-line"></div></div>
+
+<!-- ============================================================ -->
+<!-- SECTION 7: JVM & GC TUNING -->
+<!-- ============================================================ -->
+<section class="section" id="jvm-gc">
+  <div class="section-number">§ 07 — JVM & GC</div>
+  <h2>JVM & GC Tuning</h2>
+
+  <p>Garbage collection pauses are latency's silent killer. A G1GC pause at 200ms doesn't show up in application logs — it shows up as a p99 spike in Grafana. Understanding which GC to choose is the difference between a service with smooth p99 latency and one that "sometimes gets slow."</p>
+
+  <div class="gc-card">
+    <div class="gc-card-header">
+      <span class="gc-name">G1GC — Garbage-First Collector</span>
+      <span class="gc-tag balanced">Balanced</span>
+    </div>
+    <div class="gc-desc">Default since Java 9. Region-based, concurrent marking. Targets pause time goals but can't guarantee sub-10ms pauses. Best general-purpose choice for heap sizes 4GB–32GB.</div>
+    <div class="gc-stats">
+      <span class="gc-stat">Pause: <span>10–200ms</span></span>
+      <span class="gc-stat">Throughput: <span>High</span></span>
+      <span class="gc-stat">Heap: <span>4GB–32GB</span></span>
+      <span class="gc-stat">CPU overhead: <span>Low</span></span>
+    </div>
+  </div>
+
+  <div class="gc-card">
+    <div class="gc-card-header">
+      <span class="gc-name">ZGC — Z Garbage Collector</span>
+      <span class="gc-tag recommended">Recommended for latency</span>
+    </div>
+    <div class="gc-desc">Load-based, concurrent. Sub-millisecond pauses regardless of heap size. Scales to multi-terabyte heaps. Available in Java 15+ as stable. Slight throughput overhead (~5-10%) vs G1. Best for latency-sensitive services.</div>
+    <div class="gc-stats">
+      <span class="gc-stat">Pause: <span>&lt;1ms</span></span>
+      <span class="gc-stat">Throughput: <span>Good</span></span>
+      <span class="gc-stat">Heap: <span>8MB–16TB</span></span>
+      <span class="gc-stat">CPU overhead: <span>Moderate</span></span>
+    </div>
+  </div>
+
+  <div class="gc-card">
+    <div class="gc-card-header">
+      <span class="gc-name">Shenandoah — Low-Pause Collector</span>
+      <span class="gc-tag concurrent">Red Hat / OpenJDK</span>
+    </div>
+    <div class="gc-desc">Concurrent evacuation — unlike G1, Shenandoah compacts heap concurrently while application runs. Competitive with ZGC on pause times. Available in OpenJDK. Good alternative when ZGC isn't available in your distribution.</div>
+    <div class="gc-stats">
+      <span class="gc-stat">Pause: <span>&lt;5ms</span></span>
+      <span class="gc-stat">Throughput: <span>Good</span></span>
+      <span class="gc-stat">Heap: <span>Any</span></span>
+      <span class="gc-stat">CPU overhead: <span>Moderate</span></span>
+    </div>
+  </div>
+
+  <h3>GC Configuration Examples</h3>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">Bash</span>
+      <span class="code-filename">GC tuning flags — choose one</span>
+    </div>
+    <pre><code class="language-bash"># ========================================
+# G1GC — Production baseline (Java 11+)
+# ========================================
+java \
+  -XX:+UseG1GC \
+  -XX:MaxGCPauseMillis=200 \          # Target pause goal — not a hard guarantee
+  -XX:G1HeapRegionSize=16m \          # Region size — tune for object size distribution
+  -XX:G1NewSizePercent=20 \           # Min young gen %
+  -XX:G1MaxNewSizePercent=40 \        # Max young gen %
+  -XX:G1MixedGCCountTarget=8 \        # Mixed GC cycles before full GC
+  -XX:InitiatingHeapOccupancyPercent=35 \ # Start concurrent marking at 35% full
+  -XX:+G1UseAdaptiveIHOP \            # Adaptive IHOP (Java 9+)
+  -XX:+ParallelRefProcEnabled \       # Parallel reference processing
+  -jar app.jar
+
+# ========================================
+# ZGC — Latency-sensitive services (Java 15+)
+# ========================================
+java \
+  -XX:+UseZGC \
+  -XX:+ZGenerational \                # Generational ZGC (Java 21) — higher throughput
+  -XX:SoftMaxHeapSize=3g \            # Soft limit — ZGC tries to stay under this
+  -Xmx4g \
+  -jar app.jar
+
+# ========================================
+# GC Logging — ALWAYS enable in production
+# ========================================
+java \
+  -Xlog:gc*:file=/var/log/gc/gc.log:time,uptime,tags:filecount=10,filesize=50m \
+  -XX:+HeapDumpOnOutOfMemoryError \
+  -XX:HeapDumpPath=/var/dumps/ \
+  -XX:OnOutOfMemoryError="kill -9 %p" \   # Fast fail — let K8s restart
+  -jar app.jar</code></pre>
+  </div>
+
+  <h3>Profiling with JFR (Java Flight Recorder)</h3>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">Bash</span>
+      <span class="code-filename">JFR profiling — zero overhead production profiling</span>
+    </div>
+    <pre><code class="language-bash"># Start JFR on running process (PID=1234) — &lt;1% overhead
+jcmd 1234 JFR.start duration=60s filename=/tmp/recording.jfr settings=profile
+
+# Key events to analyze in JMC:
+# - jdk.GarbageCollection       → GC pauses, cause, duration
+# - jdk.JavaMonitorWait         → Thread contention (synchronized blocks)
+# - jdk.SocketRead/Write        → I/O patterns, slow network calls
+# - jdk.FileRead                → Unexpected filesystem I/O
+# - jdk.CPULoad                 → CPU utilization over time
+# - jdk.ObjectAllocationInNewTLAB → Hot allocation paths
+
+# Enable continuous JFR in production (minimal overhead):
+java \
+  -XX:StartFlightRecording=\
+    disk=true,\
+    maxage=6h,\
+    maxsize=1g,\
+    settings=default,\
+    filename=/var/jfr/ \
+  -jar app.jar</code></pre>
+  </div>
+
+  <div class="callout success">
+    <div class="callout-header">✅ Java 21 Virtual Threads — The Game Changer</div>
+    <p>Java 21's <strong>Virtual Threads</strong> (Project Loom) eliminate the thread-per-request bottleneck in Spring MVC. You get the programming model simplicity of blocking code with the scalability of reactive. Enable with <code>spring.threads.virtual.enabled=true</code> in Spring Boot 3.2+. For most services, this makes WebFlux migration unnecessary.</p>
+  </div>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">YAML</span>
+      <span class="code-filename">application.yml — Java 21 Virtual Threads</span>
+    </div>
+    <pre><code class="language-yaml">spring:
+  threads:
+    virtual:
+      enabled: true   # Spring Boot 3.2+ — uses Loom virtual threads for Tomcat
+      
+# What this does:
+# - Tomcat uses virtual threads instead of platform threads
+# - @Async uses virtual thread executor
+# - @Scheduled uses virtual threads
+# - Supports millions of concurrent requests — no thread pool sizing needed
+# 
+# ⚠️ Watch out: pinning — synchronized blocks pin virtual thread to carrier thread
+# Replace synchronized with ReentrantLock in hot paths</code></pre>
+  </div>
+</section>
+
+<div class="section-divider"><div class="section-divider-line"></div><span class="section-divider-icon">observability</span><div class="section-divider-line"></div></div>
+
+<!-- ============================================================ -->
+<!-- SECTION 8: OBSERVABILITY -->
+<!-- ============================================================ -->
+<section class="section" id="observability">
+  <div class="section-number">§ 08 — Observability</div>
+  <h2>Observability & Performance Monitoring</h2>
+
+  <p>You cannot optimize what you cannot measure. The observability stack for a high-performance Spring Boot service has three layers: <strong>metrics</strong> (what happened), <strong>traces</strong> (how it happened), and <strong>logs</strong> (why it happened). Performance optimization lives primarily in the metrics layer.</p>
+
+  <h3>Spring Boot Actuator + Micrometer</h3>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">YAML</span>
+      <span class="code-filename">application.yml — Actuator + Micrometer + Prometheus</span>
+    </div>
+    <pre><code class="language-yaml">management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,prometheus,info,env,threaddump,heapdump
+      base-path: /actuator
+  
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true   # /actuator/health/liveness and /readiness for K8s
+    metrics:
+      enabled: true
+  
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+        step: 10s   # Scrape interval
+    
+    # Add common tags to all metrics
+    tags:
+      application: orders-service
+      environment: production
+      region: us-east-1
+    
+    # Histogram distribution — needed for p95/p99
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        hikaricp.connections.acquire: true
+      percentiles:
+        http.server.requests: 0.5, 0.95, 0.99, 0.999
+      slo:
+        http.server.requests: 10ms, 50ms, 100ms, 500ms, 1000ms</code></pre>
+  </div>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">Java</span>
+      <span class="code-filename">CustomMetrics.java — Business + performance metrics</span>
+    </div>
+    <pre><code class="language-java">@Component
+public class OrderMetrics {
+
+    private final MeterRegistry registry;
+    private final Counter orderProcessed;
+    private final Counter orderFailed;
+    private final Timer orderProcessingTime;
+    private final DistributionSummary orderValueDist;
+    private final AtomicLong activeOrders;
+
+    public OrderMetrics(MeterRegistry registry) {
+        this.registry = registry;
+        
+        this.orderProcessed = Counter.builder("orders.processed.total")
+            .description("Total orders successfully processed")
+            .tag("service", "orders")
+            .register(registry);
+            
+        this.orderFailed = Counter.builder("orders.failed.total")
+            .description("Total orders that failed processing")
+            .register(registry);
+        
+        // Timer with histogram — enables p95/p99 in Grafana
+        this.orderProcessingTime = Timer.builder("orders.processing.duration")
+            .description("Time to process an order end-to-end")
+            .publishPercentileHistogram()  // Enables Prometheus histogram
+            .sla(Duration.ofMillis(100), Duration.ofMillis(500), Duration.ofSeconds(1))
+            .register(registry);
+        
+        this.orderValueDist = DistributionSummary.builder("orders.value.distribution")
+            .baseUnit("dollars")
+            .publishPercentileHistogram()
+            .register(registry);
+        
+        // Gauge — tracks instantaneous value
+        this.activeOrders = registry.gauge("orders.active.count",
+            new AtomicLong(0));
+    }
+
+    // Usage in service:
+    public Order processOrder(CreateOrderRequest request) {
+        activeOrders.incrementAndGet();
+        return orderProcessingTime.recordCallable(() -> {
+            try {
+                Order order = doProcess(request);
+                orderProcessed.increment();
+                orderValueDist.record(order.getTotalAmount().doubleValue());
+                return order;
+            } catch (Exception e) {
+                orderFailed.increment(Tags.of("error", e.getClass().getSimpleName()));
+                throw e;
+            } finally {
+                activeOrders.decrementAndGet();
+            }
+        });
+    }
+}
+
+// PromQL queries for Grafana dashboards:
+// p99 latency:   histogram_quantile(0.99, rate(orders_processing_duration_bucket[5m]))
+// Error rate:    rate(orders_failed_total[5m]) / rate(orders_processed_total[5m])
+// Throughput:    rate(orders_processed_total[1m]) * 60</code></pre>
+  </div>
+
+  <h3>Critical Metrics to Track</h3>
+
+  <table class="comparison-table">
+    <thead>
+      <tr><th>Metric</th><th>Prometheus Query</th><th>Alert Threshold</th><th>Action If Breached</th></tr>
+    </thead>
+    <tbody>
+      <tr><td class="tbl-bold">p99 Latency</td><td><code>histogram_quantile(0.99, ...)</code></td><td class="tbl-bad">&gt;500ms</td><td>Check DB, GC, thread pool</td></tr>
+      <tr><td class="tbl-bold">Error Rate</td><td><code>rate(5xx[5m]) / rate(total[5m])</code></td><td class="tbl-bad">&gt;1%</td><td>Check downstream deps</td></tr>
+      <tr><td class="tbl-bold">HikariCP Wait</td><td><code>hikaricp_connections_pending</code></td><td class="tbl-bad">&gt;5</td><td>Increase pool or optimize queries</td></tr>
+      <tr><td class="tbl-bold">GC Pause Time</td><td><code>jvm_gc_pause_seconds_sum</code></td><td class="tbl-bad">&gt;200ms</td><td>Switch to ZGC, tune heap</td></tr>
+      <tr><td class="tbl-bold">Heap Usage %</td><td><code>jvm_memory_used / jvm_memory_max</code></td><td class="tbl-bad">&gt;85%</td><td>Increase heap or find leak</td></tr>
+      <tr><td class="tbl-bold">Thread Saturation</td><td><code>tomcat_threads_busy / tomcat_threads_config_max</code></td><td class="tbl-bad">&gt;80%</td><td>Increase pool or use virtual threads</td></tr>
+    </tbody>
+  </table>
+
+  <div class="diagram-wrapper">
+    <div class="diagram-title">Figure 7 — Observability Stack Architecture</div>
+    <div class="mermaid">
+flowchart LR
+    subgraph App["Spring Boot App"]
+        Actuator["Spring Actuator\n/actuator/prometheus"]
+        Micrometer["Micrometer\nMetrics Registry"]
+        Tracer["Spring Micrometer\nTracing (OTEL)"]
+        Logger["Logback\nStructured JSON"]
+    end
+
+    subgraph Collection["Collection Layer"]
+        Prom["Prometheus\nScrape + Store"]
+        Jaeger["Jaeger / Tempo\nTrace Storage"]
+        Loki["Loki\nLog Aggregation"]
+    end
+
+    subgraph Viz["Visualization"]
+        Grafana["Grafana\nDashboards + Alerts"]
+    end
+
+    Actuator --> Prom
+    Micrometer --> Actuator
+    Tracer --> Jaeger
+    Logger --> Loki
+    Prom --> Grafana
+    Jaeger --> Grafana
+    Loki --> Grafana
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"><div class="section-divider-line"></div><span class="section-divider-icon">advanced</span><div class="section-divider-line"></div></div>
+
+<!-- ============================================================ -->
+<!-- SECTION 9: ADVANCED TECHNIQUES -->
+<!-- ============================================================ -->
+<section class="section" id="advanced">
+  <div class="section-number">§ 09 — Advanced</div>
+  <h2>Advanced Production Techniques</h2>
+
+  <h3>Warm-Up Strategies</h3>
+  <p>A freshly started JVM runs interpreted bytecode — 10–50x slower than JIT-compiled code. A cold pod in K8s receiving 10K RPS immediately will have catastrophic p99 latency for the first 2–5 minutes. <strong>Warm-up is not optional in high-traffic systems.</strong></p>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">Java</span>
+      <span class="code-filename">WarmUpRunner.java</span>
+    </div>
+    <pre><code class="language-java">@Component
+@Order(Ordered.LOWEST_PRECEDENCE)  // Run last, after all beans ready
+public class ApplicationWarmUp implements ApplicationRunner {
+
+    private final ProductService productService;
+    private final WebClient selfClient;
+    private final MeterRegistry registry;
+
+    @Override
+    public void run(ApplicationArguments args) throws Exception {
+        log.info("Starting application warm-up...");
+        Instant start = Instant.now();
+
+        // 1. JIT warm-up — force compilation of hot paths
+        warmUpCriticalPaths();
+
+        // 2. Cache pre-population — load hot data before traffic arrives
+        warmUpCaches();
+
+        // 3. Connection pool validation — ensure all connections healthy
+        warmUpConnectionPools();
+
+        Duration elapsed = Duration.between(start, Instant.now());
+        log.info("Warm-up complete in {}ms", elapsed.toMillis());
+        registry.counter("app.warmup.completed").increment();
+    }
+
+    private void warmUpCriticalPaths() {
+        // Iterate enough times to trigger C1 (1000x) and C2 (10000x) JIT tiers
+        for (int i = 0; i &lt; 1000; i++) {
+            try {
+                // Hit representative code paths with synthetic requests
+                selfClient.get()
+                    .uri("/api/products/warmup-product-id")
+                    .retrieve()
+                    .bodyToMono(Product.class)
+                    .block(Duration.ofSeconds(5));
+            } catch (Exception ignored) { /* warmup errors expected */ }
+        }
+    }
+
+    private void warmUpCaches() {
+        // Load top-100 products into cache before traffic starts
+        CompletableFuture.runAsync(() -> {
+            productService.getTopProducts(100)
+                .forEach(p -> productService.getProductById(p.getId()));  // Populates L1 cache
+        }).join();
+    }
+
+    private void warmUpConnectionPools() {
+        // HikariCP — validate all min-idle connections on startup
+        // Done automatically if connectionInitSql is configured
+        log.info("HikariCP pool validated");
+    }
+}
+
+// K8s readiness probe — only accept traffic AFTER warmup complete
+@RestController
+public class HealthController {
+    private volatile boolean warmedUp = false;
+
+    @GetMapping("/actuator/health/readiness")
+    public ResponseEntity&lt;?&gt; readiness() {
+        return warmedUp
+            ? ResponseEntity.ok().build()
+            : ResponseEntity.status(503).build();
+    }
+}</code></pre>
+  </div>
+
+  <h3>Container & Docker JVM Tuning</h3>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">Dockerfile</span>
+      <span class="code-filename">Dockerfile — Production-optimized Spring Boot</span>
+    </div>
+    <pre><code class="language-dockerfile"># ========================================
+# Multi-stage layered build for Spring Boot
+# Uses Spring Boot's built-in layer extraction
+# ========================================
+FROM eclipse-temurin:21-jdk-alpine AS builder
+WORKDIR /build
+COPY pom.xml .
+COPY src src/
+RUN ./mvnw -q package -DskipTests
+
+# Extract layers for optimal Docker layer caching
+FROM eclipse-temurin:21-jre-alpine AS layerizer
+WORKDIR /app
+COPY --from=builder /build/target/*.jar app.jar
+RUN java -Djarmode=layertools -jar app.jar extract
+
+# Final image — lean and layered
+FROM eclipse-temurin:21-jre-alpine
+WORKDIR /app
+
+# Add non-root user for security
+RUN addgroup -S spring && adduser -S spring -G spring
+USER spring:spring
+
+# Layered copy — Docker cache-friendly:
+# Layer 1: dependencies (rarely change → long cache)
+# Layer 2: spring-boot-loader (changes with Spring Boot upgrades)
+# Layer 3: snapshot-dependencies (your libs)
+# Layer 4: application (your code — changes most often)
+COPY --from=layerizer /app/dependencies/ ./
+COPY --from=layerizer /app/spring-boot-loader/ ./
+COPY --from=layerizer /app/snapshot-dependencies/ ./
+COPY --from=layerizer /app/application/ ./
+
+# JVM flags — container-aware, GC optimized
+ENV JAVA_OPTS="\
+  -XX:+UseContainerSupport \
+  -XX:MaxRAMPercentage=75.0 \
+  -XX:+UseZGC \
+  -XX:+ZGenerational \
+  -XX:+HeapDumpOnOutOfMemoryError \
+  -XX:HeapDumpPath=/tmp/heapdump.hprof \
+  -Djava.security.egd=file:/dev/./urandom \
+  -Dspring.backgroundpreinitializer.ignore=true"
+
+ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS org.springframework.boot.loader.launch.JarLauncher"]</code></pre>
+  </div>
+
+  <h3>Load Testing with Gatling</h3>
+
+  <div class="code-wrapper">
+    <div class="code-header">
+      <span class="code-lang">Scala</span>
+      <span class="code-filename">OrderServiceSimulation.scala — Gatling load test</span>
+    </div>
+    <pre><code class="language-scala">class OrderServiceSimulation extends Simulation {
+
+  val httpProtocol = http
+    .baseUrl("http://orders-service:8080")
+    .acceptHeader("application/json")
+    .contentTypeHeader("application/json")
+    .enableHttp2  // Test HTTP/2 performance
+
+  // Scenario 1: Read-heavy (80% of traffic)
+  val readScenario = scenario("Read Orders")
+    .exec(
+      http("Get Product")
+        .get("/api/products/${productId}")
+        .check(status.is(200))
+        .check(responseTimeInMillis.lte(200))  // Assert p99 SLA
+    )
+
+  // Scenario 2: Write-heavy (20% of traffic)
+  val writeScenario = scenario("Create Order")
+    .exec(
+      http("Create Order")
+        .post("/api/orders")
+        .body(StringBody("""{"productId":"${productId}","quantity":1}"""))
+        .check(status.is(201))
+        .check(responseTimeInMillis.lte(500))
+    )
+
+  setUp(
+    // Ramp-up test — simulate gradual traffic increase (deployment scenario)
+    readScenario.inject(
+      rampUsersPerSec(10).to(500).during(2.minutes),  // Ramp to 500 RPS
+      constantUsersPerSec(500).during(5.minutes),      // Sustain
+      rampUsersPerSec(500).to(1000).during(2.minutes)  // Spike test
+    ).protocols(httpProtocol),
+    
+    writeScenario.inject(
+      rampUsersPerSec(2).to(100).during(2.minutes),
+      constantUsersPerSec(100).during(5.minutes)
+    ).protocols(httpProtocol)
+  ).assertions(
+    global.responseTime.percentile(99).lt(500),    // p99 &lt; 500ms
+    global.responseTime.percentile(95).lt(200),    // p95 &lt; 200ms
+    global.failedRequests.percent.lt(0.1)           // &lt;0.1% errors
+  )
+}</code></pre>
+  </div>
+
+  <h3>Horizontal vs Vertical Scaling — When to Choose</h3>
+
+  <table class="comparison-table">
+    <thead>
+      <tr><th>Dimension</th><th>Vertical (Scale Up)</th><th>Horizontal (Scale Out)</th></tr>
+    </thead>
+    <tbody>
+      <tr><td class="tbl-bold">When to use</td><td>Monolithic, stateful apps</td><td>Stateless microservices</td></tr>
+      <tr><td class="tbl-bold">Cost curve</td><td class="tbl-bad">Exponential — large instances expensive</td><td class="tbl-good">Linear — add pods as needed</td></tr>
+      <tr><td class="tbl-bold">Fault tolerance</td><td class="tbl-bad">Single point of failure</td><td class="tbl-good">Redundant — lose 1 pod, keep serving</td></tr>
+      <tr><td class="tbl-bold">JVM impact</td><td>Larger heap → longer GC pauses</td><td>Smaller heaps per pod → shorter GC</td></tr>
+      <tr><td class="tbl-bold">Session state</td><td>Simple — in-memory fine</td><td>Must externalize to Redis/DB</td></tr>
+      <tr><td class="tbl-bold">Spring Boot recommendation</td><td>Use for databases</td><td class="tbl-good">Design for this from day 1</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<div class="section-divider"><div class="section-divider-line"></div><span class="section-divider-icon">checklist</span><div class="section-divider-line"></div></div>
+
+<!-- ============================================================ -->
+<!-- SECTION 10: CHECKLIST -->
+<!-- ============================================================ -->
+<section class="section" id="checklist">
+  <div class="section-number">§ 10 — Checklist</div>
+  <h2>Production Readiness Checklist</h2>
+
+  <p>Before pushing a Spring Boot service to production under load, verify these — in order. Each item is a real incident waiting to happen.</p>
+
+  <h3>Startup & Configuration</h3>
+  <ul class="checklist">
+    <li>
+      <span class="check-icon done">✓</span>
+      <div><strong>Measure baseline startup time</strong> — use <code>-Dspring.startup.steps=true</code> or Spring Boot's startup actuator. Document it. Know when you've regressed.</div>
+    </li>
+    <li>
+      <span class="check-icon done">✓</span>
+      <div><strong>Scope component scan explicitly</strong> — never leave <code>@SpringBootApplication</code> to scan your whole monorepo module.</div>
+    </li>
+    <li>
+      <span class="check-icon done">✓</span>
+      <div><strong>Remove unused auto-configurations</strong> — run with <code>--debug</code>, check positive matches, exclude what you don't use.</div>
+    </li>
+    <li>
+      <span class="check-icon warn-icon">!</span>
+      <div><strong>Lazy initialization decision</strong> — make a conscious choice. If enabled, add smoke tests to catch missing-bean errors at startup in CI.</div>
+    </li>
+    <li>
+      <span class="check-icon done">✓</span>
+      <div><strong>Configure K8s probes correctly</strong> — <code>startupProbe</code> (give app time to start), <code>livenessProbe</code> (JVM is alive), <code>readinessProbe</code> (app is ready for traffic).</div>
+    </li>
+  </ul>
+
+  <h3>Memory</h3>
+  <ul class="checklist">
+    <li>
+      <span class="check-icon done">✓</span>
+      <div><strong>Set Xms = Xmx in containers</strong> — prevents heap resize pauses. Use <code>-XX:MaxRAMPercentage=75</code> for container-aware sizing.</div>
+    </li>
+    <li>
+      <span class="check-icon done">✓</span>
+      <div><strong>Cap Metaspace</strong> — always set <code>-XX:MaxMetaspaceSize</code>. Unbounded Metaspace + dynamic class generation = OOM.</div>
+    </li>
+    <li>
+      <span class="check-icon done">✓</span>
+      <div><strong>Bound all caches</strong> — any in-memory cache without a <code>maximumSize</code> is a memory leak in disguise. Use Caffeine with explicit bounds.</div>
+    </li>
+    <li>
+      <span class="check-icon danger-icon">✗</span>
+      <div><strong>Hibernate Query Plan Cache</strong> — set <code>plan_cache_max_size: 512</code>. Default 2048 entries can consume hundreds of MB with complex queries.</div>
+    </li>
+    <li>
+      <span class="check-icon done">✓</span>
+      <div><strong>ThreadLocal cleanup</strong> — every <code>ThreadLocal.set()</code> must have a corresponding <code>.remove()</code> in a <code>finally</code> block.</div>
+    </li>
+    <li>
+      <span class="check-icon done">✓</span>
+      <div><strong>Enable heap dumps on OOM</strong> — <code>-XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/tmp/</code> — you cannot debug a dead pod.</div>
+    </li>
+  </ul>
+
+  <h3>Database & Caching</h3>
+  <ul class="checklist">
+    <li>
+      <span class="check-icon danger-icon">✗</span>
+      <div><strong>N+1 query audit</strong> — enable <code>hibernate.generate_statistics=true</code> in staging. Any endpoint executing more than 5 queries per request needs a JOIN FETCH or EntityGraph.</div>
+    </li>
+    <li>
+      <span class="check-icon done">✓</span>
+      <div><strong>HikariCP pool sizing</strong> — formula: <code>(cpu_cores * 2) + 1</code>. Test with <code>maximum-pool-size: 10</code> before assuming you need 200.</div>
+    </li>
+    <li>
+      <span class="check-icon done">✓</span>
+      <div><strong>Connection validation</strong> — set <code>keepalive-time</code> and <code>max-lifetime</code> shorter than DB server's <code>wait_timeout</code>.</div>
+    </li>
+    <li>
+      <span class="check-icon warn-icon">!</span>
+      <div><strong>Cache stampede protection</strong> — for any Redis key with high read frequency, implement TTL jitter or request coalescing.</div>
+    </li>
+  </ul>
+
+  <h3>JVM & GC</h3>
+  <ul class="checklist">
+    <li>
+      <span class="check-icon done">✓</span>
+      <div><strong>Enable GC logging</strong> — <code>-Xlog:gc*:file=/var/log/gc.log</code>. Non-negotiable in production. GC pause analysis requires this data.</div>
+    </li>
+    <li>
+      <span class="check-icon done">✓</span>
+      <div><strong>Choose the right GC</strong> — latency-sensitive API: ZGC. Throughput-sensitive batch: G1GC. Java 21 with virtual threads: ZGC + Generational.</div>
+    </li>
+    <li>
+      <span class="check-icon done">✓</span>
+      <div><strong>Consider Virtual Threads (Java 21)</strong> — <code>spring.threads.virtual.enabled=true</code> with Spring Boot 3.2+. Eliminates thread pool sizing for most web services.</div>
+    </li>
+  </ul>
+
+  <h3>Observability</h3>
+  <ul class="checklist">
+    <li>
+      <span class="check-icon done">✓</span>
+      <div><strong>Prometheus histogram quantiles</strong> — set <code>percentiles-histogram: true</code> for HTTP and DB metrics. Without this, you can't compute p95/p99 in Grafana.</div>
+    </li>
+    <li>
+      <span class="check-icon done">✓</span>
+      <div><strong>Alert on p99 latency, not average</strong> — average latency hides tail latency. Your worst 1% of requests is often your most important customer.</div>
+    </li>
+    <li>
+      <span class="check-icon done">✓</span>
+      <div><strong>Track JVM metrics</strong> — heap usage, GC pause duration, thread count, HikariCP pool wait time. These are your leading indicators before latency degrades.</div>
+    </li>
+    <li>
+      <span class="check-icon warn-icon">!</span>
+      <div><strong>Load test before go-live</strong> — run Gatling/k6 at 2x expected peak traffic. Confirm GC behavior, HikariCP saturation point, and error rate under stress.</div>
+    </li>
+  </ul>
+
+  <h3>Common Anti-Patterns Summary</h3>
+
+  <div class="antipattern-card">
+    <div class="antipattern-title">❌ Spring Boot Anti-Patterns to Eliminate</div>
+    <ul style="color: var(--text2); margin-top: 0.75rem; margin-left: 1.25rem;">
+      <li>Using <code>@Transactional</code> on private methods — CGLIB proxy won't intercept, silently no-ops</li>
+      <li>Injecting <code>ApplicationContext</code> and calling <code>getBean()</code> — bypasses DI, breaks testability</li>
+      <li><code>FetchType.EAGER</code> on all @OneToMany — guaranteed N+1 on every entity load</li>
+      <li>Synchronous <code>RestTemplate</code> in async context — blocks event loop threads in WebFlux</li>
+      <li><code>@Scheduled(fixedDelay=1000)</code> for cache refresh — use <code>fixedRate</code> + idempotent logic instead</li>
+      <li>Catching <code>Exception</code> and returning empty — masks errors, hides performance degradation</li>
+      <li>Setting <code>spring.jpa.show-sql=true</code> in production — massive logging overhead under load</li>
+      <li>Unbounded <code>@Async</code> thread pool — default <code>SimpleAsyncTaskExecutor</code> creates unlimited threads</li>
+    </ul>
+  </div>
+
+</section>
+
+<!-- CLOSING -->
+<hr class="divider">
+<div style="text-align: center; padding: 2rem 0;">
+  <div style="font-family: 'Syne', sans-serif; font-size: 1.5rem; font-weight: 800; color: var(--text); margin-bottom: 0.75rem;">
+    Performance is a Feature
+  </div>
+  <p style="font-style: italic; color: var(--text3); max-width: 540px; margin: 0 auto 1.5rem; font-size: 0.95rem;">
+    The techniques in this guide represent hundreds of production incidents distilled into actionable patterns. Apply them incrementally, measure every change, and remember: the fastest code is the code that doesn't run.
+  </p>
+  <div class="hero-badges" style="justify-content: center;">
+    <span class="badge badge-blue">Spring Boot 3.x</span>
+    <span class="badge badge-green">Java 21 LTS</span>
+    <span class="badge badge-orange">GraalVM 23+</span>
+    <span class="badge badge-purple">Production Hardened</span>
+  </div>
+</div>
+
+</div><!-- end .content -->
+
+<footer>
+  <div class="footer-content">
+    <strong>Spring Boot at Scale</strong> — A Principal Engineer Series Guide &nbsp;·&nbsp; Spring Boot 3.x · Java 21 · GraalVM · Micrometer<br>
+    <span style="margin-top: 0.5rem; display: block; opacity: 0.5;">Performance optimization is an iterative process. Measure → Profile → Optimize → Repeat.</span>
+  </div>
+</footer>
+
+</div><!-- end .main-wrapper -->
+
+<script>
+// =============================================
+// THEME TOGGLE
+// =============================================
+function toggleTheme() {
+  const root = document.documentElement;
+  const current = root.getAttribute('data-theme');
+  root.setAttribute('data-theme', current === 'dark' ? 'light' : 'dark');
+  localStorage.setItem('theme', current === 'dark' ? 'light' : 'dark');
+}
+// Restore saved theme
+const savedTheme = localStorage.getItem('theme');
+if (savedTheme) document.documentElement.setAttribute('data-theme', savedTheme);
+
+// =============================================
+// SCROLL PROGRESS BAR
+// =============================================
+window.addEventListener('scroll', () => {
+  const scrollTop = window.scrollY;
+  const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+  const progress = (scrollTop / docHeight) * 100;
+  document.getElementById('scrollBar').style.width = progress + '%';
+});
+
+// =============================================
+// ACTIVE TOC LINK
+// =============================================
+const sections = document.querySelectorAll('section[id]');
+const tocLinks = document.querySelectorAll('.toc-link');
+
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      tocLinks.forEach(link => link.classList.remove('active'));
+      const active = document.querySelector(`.toc-link[href="#${entry.target.id}"]`);
+      if (active) active.classList.add('active');
+    }
+  });
+}, { rootMargin: '-20% 0px -70% 0px' });
+
+sections.forEach(s => observer.observe(s));
+
+// =============================================
+// MERMAID INIT
+// =============================================
+document.addEventListener('DOMContentLoaded', () => {
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default',
+    themeVariables: {
+      primaryColor: '#1d2433',
+      primaryTextColor: '#e2e8f0',
+      primaryBorderColor: '#2a3a50',
+      lineColor: '#38bdf8',
+      secondaryColor: '#161b24',
+      tertiaryColor: '#0f1217',
+      edgeLabelBackground: '#0a0c0f',
+      clusterBkg: '#0f1217',
+      clusterBorder: '#2a3a50',
+      titleColor: '#e2e8f0',
+      nodeBorder: '#38bdf8',
+      mainBkg: '#1d2433',
+      nodeTextColor: '#e2e8f0',
+      signalColor: '#38bdf8',
+      signalTextColor: '#e2e8f0',
+      actorBkg: '#1d2433',
+      actorBorder: '#38bdf8',
+      actorTextColor: '#e2e8f0',
+      actorLineColor: '#38bdf8',
+      labelBoxBkgColor: '#161b24',
+      labelBoxBorderColor: '#2a3a50',
+      labelTextColor: '#94a3b8',
+      loopTextColor: '#94a3b8',
+      activationBorderColor: '#7dd3fc',
+      activationBkgColor: '#1d2433',
+      sequenceNumberColor: '#38bdf8'
+    },
+    flowchart: { htmlLabels: true, curve: 'basis' },
+    sequence: { actorMargin: 50, messageMargin: 35 },
+    fontFamily: 'JetBrains Mono, monospace'
+  });
+});
+
+// =============================================
+// SYNTAX HIGHLIGHTING
+// =============================================
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('pre code').forEach(block => {
+    hljs.highlightElement(block);
+  });
+});
+</script>
+</body>
+</html>
